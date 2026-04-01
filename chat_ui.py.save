@@ -1,0 +1,97 @@
+import curses
+import subprocess
+import threading
+import signal
+import sys
+
+
+messages = []
+input_buffer = ""
+username = ""
+running = True
+
+
+def handle_exit(sig,frame):
+   global running
+   running = False
+   curses.endwin()
+   print("\nexiting chat...")
+   sys.exit(0)
+
+
+signal.signal(signal.SIGINT, handle_exit)
+
+def read_from_client(proc,stdscr):
+   global running
+   while running:
+     try:
+       line=proc.stdout.readline().decode()
+       if line:
+         messages.apped(line.strip())
+         draw_ui(stdscr)
+
+     except:
+       break
+
+def draw_ui(stdscr):
+   stdscr.erase()
+   h , w = stdscr.getmaxyx()
+stdscr.attron(curses.A_BOLD)
+stdscr.addstr(0,2,f"IPC CHAT SYSTEM | User : {username}")
+stdscr.attroff(curses.A_BOLD)
+stdscr.hline(1,0,'-',w)
+max_lines = h-6
+start = max(0,len(message)-max_lines)
+y=2
+for msg in messages[start:]:
+ stdscr.addstr(y,2,msg[:w-4])
+y += 1
+stdscr.hline(h-3,0,'-',w)
+ stdscr.addstr(h-2,2,"enter message| CTRL + C to exit")
+ stdscr.addstr(h-1,2,">"+ input_buffer)
+stdscr.refresh()
+
+
+def main(stdscr):
+   global input_buffer,username
+   curses.curs_set(1)
+
+  stdscr.addstr(2,2,"enter username: ")
+  curses.echo()
+  username = stdscr.getstr(2,18).decode()
+  curses.noecho()
+
+  proc = subprocess.Popen(
+    ["./client"],
+    stdin = subprocess.PIPE,
+    stdout = subprocess.PIPE,
+    stderr = subprocess.DEVNULL
+  )
+
+ proc.stdin.write((username + "\n").encode())
+ proc.stdin.flush()
+
+ t=threadig.Thread(target=read_from_client,args=(proc,stdscr),daemon=True)
+ t.start()
+
+ while True:
+   draw_ui(stdscr)
+   ch = stdscr.getch()
+
+  if ch in [10,13]:
+     if input_buffer.strip():
+      try:
+        proc.stdin.write((input_buffer + "\n").encode())
+        proc.stdin.flush()
+      except:
+        messages.append("[SYSTEM]: server not available")
+      input_buffer = ""
+
+ elif ch in [127,curses.KEY_BACKSPACE]:
+     input_buffer = input_buffer[:-1]
+
+ elif ch < 32 or ch >126:
+    continue
+ else:
+   input_buffer += chr(ch)
+curses.wrapper(main)
